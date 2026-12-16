@@ -4,8 +4,8 @@ Personal Android reader for the complete Continuity book: all **3,723 PDF
 pages** of Bibek Debroy's Mahabharata translation (Penguin Books), served
 **word for word** (the PDF's own text layer, searchable) and **picture for
 picture** (the untouched source PDF, rendered on-device page by page).
-Built for a Realme 5 Pro (Android 11) and newer. Fully offline; no
-permissions, no account, no network.
+Use it on an Android phone. Fully offline; no permissions, no account,
+no network.
 
 Design follows the web reader's faith (`mahabharata_reader/assets/style.css`):
 parchment leaf on a dark surround, deep maroon, muted saffron-gold, calm
@@ -75,9 +75,9 @@ signed with the author's personal key, which is **not** in this repo.
 copy your own copy to `app/src/main/assets/mahabharata.pdf` to build
 (the APK in Releases already contains it).
 
-## Install on the Realme 5 Pro
+## Install on an Android phone
 
-1. Copy the APK to the phone (USB / local transfer).
+1. Copy the APK to your Android phone (USB / local transfer).
 2. Allow "install via USB / unknown apps" for the file manager or browser
    used, then open the APK and install. No permissions are requested.
 3. Open "Mahabharata · 3723 Pages" — first launch places the book
