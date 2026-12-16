@@ -1,0 +1,28 @@
+# Build outputs (the downloadable APK ships as a GitHub Release asset)
+.gradle/
+.kotlin/
+build/
+app/build/
+*.apk
+captures/
+
+# Local machine configuration — never committed
+local.properties
+keystore.properties
+
+# Signing material — generate your own, never commit
+release.keystore
+*.keystore
+*.jks
+
+# The 57 MB source book PDF (supply your own copy; see README)
+app/src/main/assets/mahabharata.pdf
+
+# Verification artefacts kept locally
+verification/shots/
+verification/emulator.log
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store

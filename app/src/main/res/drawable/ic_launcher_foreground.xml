@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gold lotus on maroon: the reader's ornament, drawn as petal paths. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="72" android:rotation="-32">
+        <path
+            android:fillColor="#C9A227"
+            android:pathData="M54,34 C60,46 60,58 54,68 C48,58 48,46 54,34 Z" />
+    </group>
+    <group android:pivotX="54" android:pivotY="72" android:rotation="32">
+        <path
+            android:fillColor="#C9A227"
+            android:pathData="M54,34 C60,46 60,58 54,68 C48,58 48,46 54,34 Z" />
+    </group>
+    <path
+        android:fillColor="#E3C766"
+        android:pathData="M54,30 C61,44 61,58 54,70 C47,58 47,44 54,30 Z" />
+    <path
+        android:fillColor="#C9A227"
+        android:pathData="M28,74 C42,84 66,84 80,74 L75,64 C63,71 45,71 33,64 Z" />
+</vector>
