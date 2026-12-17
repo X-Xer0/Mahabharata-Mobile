@@ -1,94 +1,63 @@
-# The Mahabharata · 3723 Pages — Android app
+<h1 align="center">Mahabharata Mobile</h1>
 
-Personal Android reader for the complete Continuity book: all **3,723 PDF
-pages** of Bibek Debroy's Mahabharata translation (Penguin Books), served
-**word for word** (the PDF's own text layer, searchable) and **picture for
-picture** (the untouched source PDF, rendered on-device page by page).
-Use it on an Android phone. Fully offline; no permissions, no account,
-no network.
+<p align="center">An offline Android reader for all 3,723 pages of Bibek Debroy's Mahabharata translation.</p>
 
-Design follows the web reader's faith (`mahabharata_reader/assets/style.css`):
-parchment leaf on a dark surround, deep maroon, muted saffron-gold, calm
-serif, lotus ornament, and the adapted "lamp" dark theme.
+---
 
-## Reading modes (per page, remembered)
+[Quick start](#quick-start) · [Reading modes](#reading-modes) · [Project layout](#project-layout)
 
-- **Original** — the printed page exactly as published: cover paintings,
-  family trees, maps, tables, endnotes, blanks. Swipe / tap edges / buttons
-  to turn pages; pinch or double-tap to zoom (re-renders sharper).
-- **Text** — the book's own words for that page, reflowed in a large serif.
-  Painting/tree/map pages have no text layer; the app says so and offers
-  Original instead of inventing words.
-- **Summary** — the Continuity project's one-paragraph Style-A summary for
-  that page (all 3,723, page-bound, ≤200 words).
+---
 
-Plus: full-text search over all 2,202,361 words, summaries and the ledger;
-bookmarks; per-volume progress; contents with verified front/story/back
-ranges; the public ledger (483 people, 186 places, 347 timeline entries,
-13-name main line); and the Bhagavad Gita reader (Sanskrit + transliteration
-+ English/Hindi, 18 chapters / 700 verses) linked to its printed pages
-(PDF 1247–1279).
+This is a personal Android app for reading the complete ten-volume set on a
+phone, offline and without an account. Pages can be read exactly as printed,
+as extracted text, or through a short summary for each page. The app also
+includes full-text search, bookmarks, a people/places/timeline ledger, and a
+Bhagavad Gita reader linked to its printed pages. See [DESIGN.md](DESIGN.md)
+for the design notes behind it.
 
-## How the book gets onto the phone
+## Quick start
 
-The untouched 57 MB source PDF is bundled in the APK
-(`app/src/main/assets/mahabharata.pdf`, stored uncompressed). On first
-launch the app copies it to internal storage with a progress screen and
-verifies it holds exactly 3,723 pages. After that, pages render live with
-Android `PdfRenderer` — there are no pre-rendered page images to go stale
-or blur on zoom.
-
-## Build
+You need an Android SDK configured for Gradle (for example `local.properties`
+pointing at your SDK) and JDK 17, as set in `app/build.gradle.kts`. Then run
+the unit tests and build a debug APK:
 
 ```bash
-cd mahabharata_android
-node tools/extract_text.js     # pdftotext -raw -> assets/pages.txt.gz (3,723 pages)
-node tools/convert_data.js     # web reader data -> gzipped JSON assets
-cp "../The Mahabharata Set of 10 Volumes.pdf" app/src/main/assets/mahabharata.pdf
-node tools/verify_assets.js    # counts + verbatim checks (must PASS)
-
-./gradlew :app:testDebugUnitTest :app:assembleRelease
-# signed personal release APK: app/build/outputs/apk/release/app-release.apk
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Release signing is personal and never committed: create your own keystore
-and a gitignored `keystore.properties` beside it, e.g.
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`;
+copy it to a phone with Android 8.0 (API 26) or newer and install it. Release
+builds use a personal keystore in a gitignored `keystore.properties`; without
+it, `:app:assembleRelease` produces an unsigned APK.
 
-```properties
-storeFile=release.keystore
-storePassword=<yours>
-keyAlias=<yours>
-keyPassword=<yours>
+Gotcha: the 57 MB source book PDF is not in this repository. For the full
+reader, copy your own copy to `app/src/main/assets/mahabharata.pdf` before
+building. The gzipped text, summary, ledger, and Gita data files are already
+in that folder, and the scripts in [tools](tools) can rebuild pages and
+summaries only when their source files are present beside the repo.
+
+## Reading modes
+
+- **Original**: each printed page rendered from the PDF itself, with swipe,
+  tap, and button page turns and pinch or double-tap zoom
+- **Text**: the PDF text layer for that page, reflowed in a large serif;
+  artwork and map pages have little or no text layer, and the app says so
+  instead of inventing words
+- **Summary**: a short, page-bound summary for every one of the 3,723 pages
+
+Search covers the full text, the summaries, and the ledger. Bookmarks and
+per-volume progress are remembered on the device.
+
+## Project layout
+
+```
+Mahabharata-Mobile/
+├── app/             # Android app: Kotlin + Jetpack Compose source and assets
+├── gradle/          # Gradle wrapper files
+├── tools/           # Node scripts that build and verify the data assets
+├── verification/    # notes from on-device/emulator checks
+├── build.gradle.kts
+└── settings.gradle.kts
 ```
 
-```bash
-keytool -genkeypair -keystore release.keystore -alias <yours> \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -storepass <yours> -keypass <yours> -dname "CN=..."
-```
-
-Without `keystore.properties`, `:app:assembleRelease` produces an unsigned
-APK (sign it yourself before installing). The downloadable Release APK was
-signed with the author's personal key, which is **not** in this repo.
-`local.properties` (also gitignored) points AGP at your local SDK
-(`sdk.dir=...`). The 57 MB source book PDF is likewise not in the repo —
-copy your own copy to `app/src/main/assets/mahabharata.pdf` to build
-(the APK in Releases already contains it).
-
-## Install on an Android phone
-
-1. Copy the APK to your Android phone (USB / local transfer).
-2. Allow "install via USB / unknown apps" for the file manager or browser
-   used, then open the APK and install. No permissions are requested.
-3. Open "Mahabharata · 3723 Pages" — first launch places the book
-   (a few seconds), then the cover page opens.
-
-## Verification performed for this build
-
-- `tools/verify_assets.js`: 3,723 summaries verbatim vs the web reader,
-  ledger 483/186/347 + main line, Gita 18/700, 3,723 text pages (3,623 with
-  a text layer), bundled PDF byte-identical to the source (md5 match).
-- Unit tests (`BookTest`) for volume/page mapping over all 3,723 pages.
-- Emulator journey on a 1080×2400 API-36 AVD (install, first-launch copy,
-  Original/Text/Summary at the Gita pages, search, bookmark, ledger jump,
-  theme switch) — see `verification/` notes in the delivery report.
+This repository has no LICENSE file.
