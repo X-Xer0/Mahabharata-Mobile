@@ -26,3 +26,11 @@ verification/emulator.log
 .idea/
 *.iml
 .DS_Store
+
+# iPhone build products, generated book resources and local signing
+ios/Book/
+ios/*.xcodeproj/
+*.ipa
+*.xcresult/
+*.mobileprovision
+*.p12

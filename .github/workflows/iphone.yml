@@ -1,0 +1,66 @@
+name: iPhone reader
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ios/**']
+    paths: ['ios/**', '.github/workflows/iphone.yml', 'app/src/main/assets/**']
+permissions:
+  contents: read
+jobs:
+  reader:
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare the original book and generate the project
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          curl --fail --location --retry 3 --silent --show-error \
+            https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/v1.0/Mahabharata-3723.apk \
+            -o "$RUNNER_TEMP/book.apk"
+          ./prepare.sh "$RUNNER_TEMP/book.apk"
+          xcodegen generate
+      - name: Start an iPhone simulator
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for os, group in sorted(devices.items(), reverse=True)
+                     if ".iOS-" in os for d in group if d["name"].startswith("iPhone")))')
+          echo "SIMULATOR=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - name: Build and verify the unsigned device package
+        run: ./build.sh
+      - name: Test bundled data, PDF rendering and reader navigation
+        run: |
+          xcodebuild -quiet -project Mahabharata.xcodeproj -scheme Mahabharata \
+            -destination "platform=iOS Simulator,id=$SIMULATOR" \
+            -derivedDataPath build/simulator -resultBundlePath build/Reader.xcresult \
+            -parallel-testing-enabled NO test
+          xcrun xcresulttool get test-results summary --path build/Reader.xcresult
+      - name: Export simulator screenshots
+        if: always()
+        run: |
+          if [[ -d build/Reader.xcresult ]]; then
+            xcrun xcresulttool export attachments --path build/Reader.xcresult --output-path build/screens
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: simulator-screens
+          path: ios/build/screens
+          retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: self-sign-iphone
+          path: ios/build/*.ipa*
+          if-no-files-found: error
+          retention-days: 7
