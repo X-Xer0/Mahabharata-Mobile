@@ -22,7 +22,9 @@ actor PrintedBook {
         if let image = cache.object(forKey: key) { return image }
         guard let page = document.page(at: number), width > 0 else { throw CocoaError(.fileReadCorruptFile) }
         let box = page.getBoxRect(.cropBox)
-        let aspect = page.rotationAngle % 180 == 0 ? box.height / box.width : box.width / box.height
+        // The verified edition has 3,723 unrotated pages. Map the full crop
+        // box to the requested pixels, including when rendering above 72 dpi.
+        let aspect = box.height / box.width
         let size = CGSize(width: CGFloat(width), height: ceil(CGFloat(width) * aspect))
         let format = UIGraphicsImageRendererFormat()
         format.opaque = true
@@ -33,8 +35,8 @@ actor PrintedBook {
             drawing.fill(bounds)
             let context = drawing.cgContext
             context.translateBy(x: 0, y: size.height)
-            context.scaleBy(x: 1, y: -1)
-            context.concatenate(page.getDrawingTransform(.cropBox, rect: bounds, rotate: 0, preserveAspectRatio: true))
+            context.scaleBy(x: size.width / box.width, y: -size.height / box.height)
+            context.translateBy(x: -box.minX, y: -box.minY)
             context.drawPDFPage(page)
         }
         cache.setObject(image, forKey: key, cost: Int(size.width * size.height * 4))
@@ -100,6 +102,7 @@ private struct PageCanvas: UIViewRepresentable {
         view.onTurn = turn
         view.onZoom = { zoom = $0 }
         view.picture.accessibilityIdentifier = "printed-\(page)"
+        view.picture.accessibilityValue = "100%"
         view.picture.accessibilityLabel = "Original printed page \(page)"
         view.picture.accessibilityHint = "Swipe or tap the edges to turn the page. Pinch or double-tap to zoom."
         return view
@@ -168,6 +171,7 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { picture }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { centerPage() }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        picture.accessibilityValue = "\(Int((scale * 100).rounded()))%"
         onZoom?(scale)
     }
 

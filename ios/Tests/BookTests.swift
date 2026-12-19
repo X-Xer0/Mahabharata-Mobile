@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import Mahabharata
 
 final class BookTests: XCTestCase {
@@ -34,6 +35,17 @@ final class BookTests: XCTestCase {
             XCTAssertEqual(image.cgImage?.width, 640)
             XCTAssertGreaterThan(image.size.height, 0)
         }
+        // A full-bleed cover must fill the raster even on a 3x display.
+        let cover = try await book.pdf.render(1, width: 1206)
+        let image = try XCTUnwrap(cover.cgImage)
+        let corner = try XCTUnwrap(image.cropping(to: CGRect(x: 20, y: 20, width: 40, height: 40)))
+        let sample = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                                             bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(),
+                                             bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        sample.draw(corner, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let value = try XCTUnwrap(sample.data).load(as: UInt8.self)
+        XCTAssertLessThan(value, 245, "The printed cover has an unexpected white border")
+
         let hits = try await book.search("  KURUKSHETRA ", in: .original)
         XCTAssertEqual(hits.count, 136)
         XCTAssertEqual(hits.first?.page, 15)
