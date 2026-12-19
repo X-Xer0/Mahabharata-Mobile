@@ -1,29 +1,40 @@
 <h1 align="center">Mahabharata Mobile</h1>
 
-<p align="center">An offline Android and iPhone reader for all 3,723 pages of Bibek Debroy's Mahabharata translation.</p>
+<p align="center">Read all 3,723 pages of Bibek Debroy’s <em>Mahabharata</em> offline on iPhone and Android.</p>
 
----
+<p align="center">
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#reading-modes">Reading</a> &nbsp;·&nbsp;
+  <a href="#build-from-source">Build</a>
+</p>
 
-[Quick start](#quick-start) · [Reading modes](#reading-modes) · [Project layout](#project-layout)
-
----
-
-This is a personal app for reading the complete ten-volume set on a
-phone, offline and without an account. Pages can be read exactly as printed,
-as extracted text, or through a short summary for each page. The app also
-includes full-text search, bookmarks, a people/places/timeline ledger, and a
-Bhagavad Gita reader linked to its printed pages. See [DESIGN.md](DESIGN.md)
-for the design notes behind it.
+![Three iPhone screens showing Home, the illustrated cover in Original mode and the Bhagavad Gita in the Evening lamp theme](docs/iphone/reader.webp)
 
 ## Quick start
 
-| Phone | Download | Installation |
-| --- | --- | --- |
-| iPhone with iOS 16 or later | [Unsigned IPA](https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/ios-v1.0/Mahabharata-3723-unsigned.ipa) | [Sign and install on your iPhone](ios/README.md) |
-| Android 8 or later | [Signed APK](https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/v1.0/Mahabharata-3723.apk) | Open the file on the phone and allow installation if prompted. |
+- **iPhone (iOS 16+)** — [Download the unsigned IPA](https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/ios-v1.0/Mahabharata-3723-unsigned.ipa) and [sign it for your iPhone](ios/README.md).
+- **Android 8+** — [Download the signed APK](https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/v1.0/Mahabharata-3723.apk) and open it on your phone.
 
-Both downloads include the book. The iPhone app needs your own signature before
-it will open. Reading progress and bookmarks are separate on each device.
+Both downloads include all ten volumes. The reader works offline without
+an account and saves your place and bookmarks on the device.
+
+## Reading modes
+
+Open **Original** to see the printed page, including paintings, maps and
+family trees. Swipe to turn the page or pinch to zoom. Pages without a text
+layer are best viewed in Original.
+
+Switch to **Text** to fit the book’s words to your screen, or **Summary**
+for a one-paragraph retelling. Both views below show page 1247, where the
+Bhagavad Gita begins in Volume 5.
+
+![The opening of the Bhagavad Gita on page 1247 in Text mode on the left and Summary mode on the right](docs/iphone/text-and-summary.webp)
+
+Search the book, summaries and ledger for people, places and events.
+The Gita reader pairs Sanskrit verses with transliteration and an English
+or Hindi translation, with a link back to the printed book.
+
+## Build from source
 
 ### Build for iPhone
 
@@ -44,30 +55,22 @@ copy it to a phone with Android 8.0 (API 26) or newer and install it. Release
 builds use a personal keystore in a gitignored `keystore.properties`; without
 it, `:app:assembleRelease` produces an unsigned APK.
 
-Gotcha: the 57 MB source book PDF is not in this repository. For the full
-reader, copy your own copy to `app/src/main/assets/mahabharata.pdf` before
-building. The gzipped text, summary, ledger, and Gita data files are already
-in that folder, and the scripts in [tools](tools) can rebuild pages and
-summaries only when their source files are present beside the repo.
-
-## Reading modes
-
-- **Original**: each printed page rendered from the PDF itself, with swipe,
-  tap, and button page turns and pinch or double-tap zoom
-- **Text**: the PDF text layer for that page, reflowed in a large serif;
-  artwork and map pages have little or no text layer, and the app says so
-  instead of inventing words
-- **Summary**: a short, page-bound summary for every one of the 3,723 pages
-
-Search covers the full text, the summaries, and the ledger. Bookmarks and
-per-volume progress are remembered on the device.
+The repository excludes the 57 MB source PDF. Before building, place your
+copy at `app/src/main/assets/mahabharata.pdf`. That folder already contains
+the compressed text, summaries, ledger and Gita data. The scripts in
+[tools](tools) can rebuild the text and summaries when their source files
+are present beside the repository.
 
 ## Project layout
+
+See [DESIGN.md](DESIGN.md) for the Android design notes. The iPhone screenshots
+above come from the [iPhone 16 Pro simulator run](https://github.com/X-Xer0/Mahabharata-Mobile/actions/runs/50493083988) for iOS v1.0.
 
 ```
 Mahabharata-Mobile/
 ├── app/             # Android app: Kotlin + Jetpack Compose source and assets
 ├── ios/             # iPhone app, tests and self-sign IPA build scripts
+├── docs/iphone/     # iPhone previews for this README
 ├── gradle/          # Gradle wrapper files
 ├── tools/           # Node scripts that build and verify the data assets
 ├── verification/    # notes from on-device/emulator checks
