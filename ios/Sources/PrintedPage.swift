@@ -129,6 +129,7 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
         showsHorizontalScrollIndicator = false
         contentInsetAdjustmentBehavior = .never
         picture.isAccessibilityElement = true
+        picture.accessibilityTraits = .image
         picture.contentMode = .scaleAspectFit
         addSubview(picture)
 

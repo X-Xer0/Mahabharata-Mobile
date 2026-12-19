@@ -1,6 +1,12 @@
 name: iPhone reader
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS image for the device build and simulator
+        default: macos-15
+        type: choice
+        options: [macos-15, macos-26]
   push:
     branches: ['ios/**']
     paths: ['ios/**', '.github/workflows/iphone.yml', 'app/src/main/assets/**']
@@ -8,7 +14,7 @@ permissions:
   contents: read
 jobs:
   reader:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 25
     defaults:
       run:
@@ -28,17 +34,19 @@ jobs:
             -o "$RUNNER_TEMP/book.apk"
           ./prepare.sh "$RUNNER_TEMP/book.apk"
           xcodegen generate
+      - name: Build and verify the unsigned device package
+        timeout-minutes: 8
+        run: ./build.sh
       - name: Start an iPhone simulator
         run: |
+          export IOS_MAJOR=$(xcrun --sdk iphonesimulator --show-sdk-version | cut -d. -f1)
           device=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, os, sys
           devices = json.load(sys.stdin)["devices"]
-          print(next(d["udid"] for os, group in sorted(devices.items(), reverse=True)
-                     if ".iOS-" in os for d in group if d["name"].startswith("iPhone")))')
+          print(next(d["udid"] for runtime, group in sorted(devices.items(), reverse=True)
+                     if ".iOS-" + os.environ["IOS_MAJOR"] + "-" in runtime for d in group if d["name"].startswith("iPhone")))')
           echo "SIMULATOR=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
-      - name: Build and verify the unsigned device package
-        run: ./build.sh
       - name: Test bundled data, PDF rendering and reader navigation
         run: |
           xcodebuild -quiet -project Mahabharata.xcodeproj -scheme Mahabharata \

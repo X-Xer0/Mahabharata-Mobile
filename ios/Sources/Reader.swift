@@ -163,12 +163,12 @@ private struct PageSlider: View {
             let next = Int(raw.rounded())
             dragged = next
             preview(next)
-        }), in: 1...Double(Book.pages.upperBound), step: 1) { editing in
+        }), in: 1...Double(Book.pages.upperBound), step: 1, onEditingChanged: { editing in
             if !editing, let dragged {
                 commit(dragged)
                 self.dragged = nil
             }
-        }
+        })
         .accessibilityLabel("PDF page")
         .accessibilityValue(String(value))
         .accessibilityAdjustableAction { direction in
