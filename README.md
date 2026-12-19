@@ -1,6 +1,6 @@
 <h1 align="center">Mahabharata Mobile</h1>
 
-<p align="center">An offline Android reader for all 3,723 pages of Bibek Debroy's Mahabharata translation.</p>
+<p align="center">An offline Android and iPhone reader for all 3,723 pages of Bibek Debroy's Mahabharata translation.</p>
 
 ---
 
@@ -8,7 +8,7 @@
 
 ---
 
-This is a personal Android app for reading the complete ten-volume set on a
+This is a personal app for reading the complete ten-volume set on a
 phone, offline and without an account. Pages can be read exactly as printed,
 as extracted text, or through a short summary for each page. The app also
 includes full-text search, bookmarks, a people/places/timeline ledger, and a
@@ -16,6 +16,20 @@ Bhagavad Gita reader linked to its printed pages. See [DESIGN.md](DESIGN.md)
 for the design notes behind it.
 
 ## Quick start
+
+| Phone | Download | Installation |
+| --- | --- | --- |
+| iPhone with iOS 16 or later | [Unsigned IPA](https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/ios-v1.0/Mahabharata-3723-unsigned.ipa) | [Sign and install on your iPhone](ios/README.md) |
+| Android 8 or later | [Signed APK](https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/v1.0/Mahabharata-3723.apk) | Open the file on the phone and allow installation if prompted. |
+
+Both downloads include the book. The iPhone app needs your own signature before
+it will open. Reading progress and bookmarks are separate on each device.
+
+### Build for iPhone
+
+See [the iPhone guide](ios/README.md) for Xcode build and test instructions.
+
+### Build for Android
 
 You need an Android SDK configured for Gradle (for example `local.properties`
 pointing at your SDK) and JDK 17, as set in `app/build.gradle.kts`. Then run
@@ -53,6 +67,7 @@ per-volume progress are remembered on the device.
 ```
 Mahabharata-Mobile/
 ├── app/             # Android app: Kotlin + Jetpack Compose source and assets
+├── ios/             # iPhone app, tests and self-sign IPA build scripts
 ├── gradle/          # Gradle wrapper files
 ├── tools/           # Node scripts that build and verify the data assets
 ├── verification/    # notes from on-device/emulator checks
