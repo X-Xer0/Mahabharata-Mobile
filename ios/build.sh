@@ -7,7 +7,7 @@ xcodebuild -quiet -project Mahabharata.xcodeproj -scheme Mahabharata \
     -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
 out="$PWD/build"
 app="$out/device/Build/Products/Release-iphoneos/Mahabharata.app"
-xcrun lipo -verify_arch arm64 "$app/Mahabharata"
+xcrun lipo "$app/Mahabharata" -verify_arch arm64
 test "$(plutil -extract DTPlatformName raw -o - "$app/Info.plist")" = iphoneos
 test ! -e "$app/embedded.mobileprovision"
 for resource in Book/*; do cmp "$resource" "$app/$resource"; done

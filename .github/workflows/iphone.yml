@@ -14,6 +14,10 @@ permissions:
   contents: read
 jobs:
   reader:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [device, simulator]
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 25
     defaults:
@@ -35,9 +39,11 @@ jobs:
           ./prepare.sh "$RUNNER_TEMP/book.apk"
           xcodegen generate
       - name: Build and verify the unsigned device package
-        timeout-minutes: 8
+        if: matrix.task == 'device'
+        timeout-minutes: 10
         run: ./build.sh
       - name: Start an iPhone simulator
+        if: matrix.task == 'simulator'
         run: |
           export IOS_MAJOR=$(xcrun --sdk iphonesimulator --show-sdk-version | cut -d. -f1)
           device=$(xcrun simctl list devices available -j | python3 -c '
@@ -48,6 +54,7 @@ jobs:
           echo "SIMULATOR=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
       - name: Test bundled data, PDF rendering and reader navigation
+        if: matrix.task == 'simulator'
         run: |
           xcodebuild -quiet -project Mahabharata.xcodeproj -scheme Mahabharata \
             -destination "platform=iOS Simulator,id=$SIMULATOR" \
@@ -55,18 +62,19 @@ jobs:
             -parallel-testing-enabled NO test
           xcrun xcresulttool get test-results summary --path build/Reader.xcresult
       - name: Export simulator screenshots
-        if: always()
+        if: always() && matrix.task == 'simulator'
         run: |
           if [[ -d build/Reader.xcresult ]]; then
             xcrun xcresulttool export attachments --path build/Reader.xcresult --output-path build/screens
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && matrix.task == 'simulator'
         with:
           name: simulator-screens
           path: ios/build/screens
           retention-days: 5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.task == 'device'
         with:
           name: self-sign-iphone
           path: ios/build/*.ipa*
