@@ -3,19 +3,20 @@ package com.continuity.mahabharata.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,12 +31,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.continuity.mahabharata.domain.Book
 import com.continuity.mahabharata.domain.ReadMode
 import com.continuity.mahabharata.domain.TOTAL_PAGES
@@ -52,40 +56,40 @@ private val Tabs = listOf("Contents", "People", "Places", "Timeline", "Family", 
 @Composable
 fun LibraryScreen(
     controller: AppController,
-    initialTab: Int = 0,
     onOpenPage: (Int, ReadMode) -> Unit,
     modifier: Modifier = Modifier,
+    initialTab: Int = 0,
 ) {
     val scheme = MaterialTheme.colorScheme
     var tab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, Tabs.lastIndex)) }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Box(Modifier.padding(top = 18.dp)) {
-            SectionHeading(
-                "The library",
-                subtitle = "Contents of the ten volumes, and the public continuity ledger — every entry traces to its PDF pages.",
-            )
-        }
-        Row(
-            Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Tabs.forEachIndexed { i, label ->
-                val selected = tab == i
-                val suffix = if (label == "Bookmarks" && controller.bookmarks.isNotEmpty()) " (${controller.bookmarks.size})" else ""
-                Box(
-                    Modifier
-                        .background(if (selected) scheme.primary else scheme.surface)
-                        .clickable { tab = i }
-                        .padding(horizontal = 14.dp, vertical = 9.dp)
-                        .semantics { contentDescription = "$label tab" },
+        if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+            val wide = LocalConfiguration.current.screenWidthDp >= 660
+            if (!wide) SectionHeading("The library", modifier = Modifier.padding(top = 12.dp))
+            Tabs.indices.chunked(if (wide) 6 else 3).forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        label + suffix,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) scheme.onPrimary else scheme.onSurface,
-                        maxLines = 1,
-                    )
+                    row.forEach { i ->
+                        val label = Tabs[i]
+                        val selected = tab == i
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 48.dp)
+                                .background(if (selected) scheme.primary else scheme.surface)
+                                .clickable { tab = i }
+                                .semantics { contentDescription = "$label tab" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                                color = if (selected) scheme.onPrimary else scheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -111,8 +115,8 @@ private fun LoadingLeaf(message: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CircularProgressIndicator(color = scheme.primary)
-        Text(message, modifier = Modifier.padding(top = 12.dp), color = scheme.onSurfaceVariant)
+        CircularProgressIndicator(color = scheme.onBackground)
+        Text(message, modifier = Modifier.padding(top = 12.dp), color = scheme.onBackground)
     }
 }
 
@@ -139,7 +143,7 @@ private fun ContentsTab(controller: AppController, onOpenPage: (Int, ReadMode) -
         }
         item {
             Column(Modifier.padding(top = 6.dp)) {
-                Text("Landmarks", style = MaterialTheme.typography.titleLarge, color = scheme.primary)
+                Text("Landmarks", style = MaterialTheme.typography.titleLarge, color = scheme.onBackground)
                 Book.landmarks.forEach { (label, p) ->
                     Row(
                         Modifier.fillMaxWidth()
@@ -147,14 +151,14 @@ private fun ContentsTab(controller: AppController, onOpenPage: (Int, ReadMode) -
                             .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(label, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface, modifier = Modifier.weight(1f))
-                        Text("p. $p", style = MaterialTheme.typography.bodyMedium, color = scheme.secondary)
+                        Text(label, style = MaterialTheme.typography.bodyLarge, color = scheme.onBackground, modifier = Modifier.weight(1f))
+                        Text("p. $p", style = MaterialTheme.typography.bodyMedium, color = scheme.onBackground)
                     }
                 }
                 Text(
                     "Story and back matter follow the printed volumes: preview, acknowledgements, endnotes and imprint close each volume. PDF page 3,723 is the final page of the set.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
+                    color = scheme.onBackground,
                     modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
                 )
             }
@@ -312,7 +316,7 @@ private fun TimelineTab(controller: AppController, onOpenPage: (Int, ReadMode) -
             Text(
                 "What the pages themselves state about order and dating. Legendary genealogy is shown as order, not as dated history.",
                 style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                color = scheme.onSurfaceVariant,
+                color = scheme.onBackground,
             )
         }
         items(ledger.timeline) { entry ->
@@ -351,7 +355,7 @@ private fun FamilyTab(controller: AppController, onOpenPage: (Int, ReadMode) -> 
             Text(
                 ledger.mainLineNote.ifBlank { "Main line as traced on PDF pages 14–15." },
                 style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                color = scheme.onSurfaceVariant,
+                color = scheme.onBackground,
             )
         }
         item {
@@ -391,7 +395,7 @@ private fun FamilyTab(controller: AppController, onOpenPage: (Int, ReadMode) -> 
                 Text(
                     "Full printed trees stand on PDF pages 9, 10 and 11 of Volume 1 — open them in Original to read every branch exactly as printed.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
+                    color = scheme.onBackground,
                 )
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(9, 10, 11).forEach { p ->
@@ -401,7 +405,7 @@ private fun FamilyTab(controller: AppController, onOpenPage: (Int, ReadMode) -> 
                 Text(
                     "Bridge facts: Krishna Dvaipayana fathered Dhritarashtra and Pandu on Vichitravirya's wives; Abhimanyu (Arjuna–Subhadra) stands between the Pandava generation and Parikshit.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
+                    color = scheme.onBackground,
                     modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
                 )
             }
@@ -423,14 +427,14 @@ private fun BookmarksTab(controller: AppController, onOpenPage: (Int, ReadMode) 
             Text(
                 "No bookmarks yet",
                 style = MaterialTheme.typography.titleLarge,
-                color = scheme.primary,
+                color = scheme.onBackground,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 14.dp),
             )
             Text(
                 "While reading, tap the bookmark ribbon at the top of the page. Marked pages stay here.\n\nThe book also remembers exactly where you stopped — the whole set is $TOTAL_PAGES PDF pages, from the cover to the final imprint.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = scheme.onSurfaceVariant,
+                color = scheme.onBackground,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 10.dp),
             )

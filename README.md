@@ -13,7 +13,7 @@
 ## Quick start
 
 - **iPhone (iOS 16+)** — [Download the unsigned IPA](https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/ios-v1.0/Mahabharata-3723-unsigned.ipa) and [sign it for your iPhone](ios/README.md).
-- **Android 8+** — [Download the signed APK](https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/v1.0/Mahabharata-3723.apk) and open it on your phone.
+- **Android 8+** — [Download the signed APK](https://github.com/X-Xer0/Mahabharata-Mobile/releases/download/v1.1/Mahabharata-3723.apk) and open it on your phone.
 
 Both downloads include all ten volumes. The reader works offline without
 an account and saves your place and bookmarks on the device.
@@ -33,6 +33,27 @@ Bhagavad Gita begins in Volume 5.
 Search the book, summaries and ledger for people, places and events.
 The Gita reader pairs Sanskrit verses with transliteration and an English
 or Hindi translation, with a link back to the printed book.
+
+### Reading on Android
+
+- Tap the middle of a page for full screen. Tap again or press Back to restore
+  the controls. Swipe sideways to turn pages. Original also supports edge taps
+  and double-tap zoom. Tap the page number to jump, scrub or choose a volume.
+- The music note in the reader and Gita toggles *Dawn*, a quiet offline loop
+  created with Sound. Adjust the volume in Settings. Music starts off, softens
+  during narration and stops outside the reading screens.
+- In Gita, tap the chapter title to choose a chapter. Select Sanskrit, हिन्दी
+  or English, then press play beside a verse. The reader follows the voice
+  through the chapter. Stopping and playing again starts at the current verse.
+  The settings icon opens speed, translation and transliteration options.
+
+Sanskrit uses the bundled [sntts neural voice](https://huggingface.co/gnumanth/sntts)
+with [ONNX Runtime](https://onnxruntime.ai/). Hindi and English use the
+highest-rated matching offline Android voices, preferring Indian voices at equal
+quality. Hindi falls back to sntts. If English is unavailable, install an offline
+English voice in your phone’s text-to-speech settings. These are synthesized
+readings. Pronunciation and preparation time vary with the voice and hardware.
+The app has no Internet permission.
 
 ## Build from source
 

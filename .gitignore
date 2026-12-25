@@ -34,3 +34,6 @@ ios/*.xcodeproj/
 *.xcresult/
 *.mobileprovision
 *.p12
+
+# Private Sound originals and continuation data
+verification/reading-audio/

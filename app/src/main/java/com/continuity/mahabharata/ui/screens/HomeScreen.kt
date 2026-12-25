@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.continuity.mahabharata.domain.Book
 import com.continuity.mahabharata.domain.TOTAL_PAGES
@@ -165,7 +165,7 @@ fun HomeScreen(
                     TextButtonLike(onSettings)
                 }
                 Text(
-                    "BIBEK DEBROY'S TRANSLATION · PENGUIN BOOKS",
+                    "TRANSLATED BY BIBEK DEBROY",
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onBackground.copy(alpha = 0.8f),
                     textAlign = TextAlign.Center,
@@ -189,7 +189,7 @@ fun HomeScreen(
         }
 
         item {
-            val heading = controller.summaries.of(page)?.heading
+            val heading = if (controller.summariesLoaded) controller.summaries.of(page)?.heading else null
             LeafCard(Modifier.fillMaxWidth()) {
               Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -208,14 +208,15 @@ fun HomeScreen(
                             color = scheme.secondary,
                         )
                         Text(
-                            heading ?: "PDF page $page",
+                            heading?.replace("(part ", "(part\u00a0") ?: "PDF page $page",
                             style = MaterialTheme.typography.titleLarge,
                             color = scheme.onSurface,
                             modifier = Modifier.padding(top = 4.dp),
-                            maxLines = 2,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            "Volume ${volume.number} · PDF page $page of $TOTAL_PAGES",
+                            "Volume ${volume.number}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp),
@@ -227,7 +228,7 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(5.dp).clip(RoundedCornerShape(3.dp)),
                         )
                         Text(
-                            "${(page * 100 / TOTAL_PAGES)}% through the whole book",
+                            "Page $page of $TOTAL_PAGES",
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),
@@ -246,14 +247,12 @@ fun HomeScreen(
 
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickTile(Modifier.weight(1f), AppIcon.SEARCH, "Search\nthe words", onSearch)
-                QuickTile(
-                    Modifier.weight(1f), AppIcon.BOOKMARK,
-                    "Book-\nmarks" + if (controller.bookmarks.isEmpty()) "" else " (${controller.bookmarks.size})",
-                    onLibraryBookmarks,
-                )
-                QuickTile(Modifier.weight(1f), AppIcon.BOOK, "Bhagavad\nGita", onGita)
-                QuickTile(Modifier.weight(1f), AppIcon.LIBRARY, "The\nLibrary", onLibrary)
+                QuickTile(Modifier.weight(1f), AppIcon.SEARCH, "Search", onSearch)
+                QuickTile(Modifier.weight(1f), AppIcon.BOOKMARK, "Bookmarks", onLibraryBookmarks)
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickTile(Modifier.weight(1f), AppIcon.BOOK, "Gita", onGita)
+                QuickTile(Modifier.weight(1f), AppIcon.LIBRARY, "Library", onLibrary)
             }
         }
 
@@ -335,7 +334,7 @@ fun HomeScreen(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                     Text(
-                        "Everything lives inside the app. No account, no network, nothing leaves the phone.",
+                        "Tap the middle of a page to read full screen. Tap again or press Back for controls. Swipe sideways to turn pages. Use the music note for a quiet accompaniment.",
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
@@ -350,7 +349,7 @@ fun HomeScreen(
 private fun TextButtonLike(onSettings: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSettings)
+        Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onSettings)
             .padding(10.dp)
             .semantics { contentDescription = "Settings" },
     ) {
@@ -363,7 +362,7 @@ private fun QuickTile(modifier: Modifier, icon: AppIcon, label: String, onClick:
     val scheme = MaterialTheme.colorScheme
     LeafCard(modifier.clickable(onClick = onClick).semantics { contentDescription = label.replace("\n", " ") }) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 6.dp),
+            Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AppIconView(icon, tint = scheme.primary, size = 28.dp)

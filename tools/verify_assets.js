@@ -42,7 +42,24 @@ console.log('ledger ok: 483/186/347, main line Soma..Janamejaya');
 const gita = readGz('gita.json.gz');
 const verses = gita.chapters.reduce((a, c) => a + c.verses.length, 0);
 if (gita.chapters.length !== 18 || verses !== 700) fail('gita ' + gita.chapters.length + '/' + verses);
-console.log('gita ok: 18 chapters, 700 verses');
+for (const [i, chapter] of gita.chapters.entries()) {
+  if (chapter.n !== i + 1) fail('unexpected chapter ' + chapter.n);
+  for (const [j, verse] of chapter.verses.entries()) {
+    if (verse[0] !== j + 1 || ![2, 4, 5].every(field => verse[field]?.trim())) {
+      fail('missing verse or narration source ' + chapter.n + '.' + (j + 1));
+    }
+  }
+}
+console.log('gita ok: 18 chapters, 700 verses with Sanskrit, English and Hindi');
+const crypto = require('crypto');
+for (const [name, digest] of [
+  ['model_quantized.onnx', '3aff8c3530e6bd28b0c764b96779c28a7815adb91a41bf8cc356b9fb450eddea'],
+  ['vocab.json', 'd05a5d2160a22b00ef5113bee8815aa96d95e65e08134a7f20abf86d3fbb57de'],
+]) {
+  const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(assets, 'sntts', name)));
+  if (hash.digest('hex') !== digest) fail('unexpected sntts file ' + name);
+}
+console.log('sntts model and vocabulary verified');
 
 // original texts
 const texts = zlib.gunzipSync(fs.readFileSync(path.join(assets, 'pages.txt.gz'))).toString('utf8').split('\f');

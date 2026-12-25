@@ -4,22 +4,35 @@ import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +41,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -35,6 +49,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,190 +57,181 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.continuity.mahabharata.domain.Book
 import com.continuity.mahabharata.domain.ReadMode
 import com.continuity.mahabharata.domain.TOTAL_PAGES
+import com.continuity.mahabharata.domain.footnotes
+import com.continuity.mahabharata.domain.reflowText
 import com.continuity.mahabharata.ui.AppController
 import com.continuity.mahabharata.ui.components.AppIcon
 import com.continuity.mahabharata.ui.components.AppIconView
 import com.continuity.mahabharata.ui.components.LeafCard
 import com.continuity.mahabharata.ui.components.LotusDivider
+import com.continuity.mahabharata.ui.components.MusicButton
+import com.continuity.mahabharata.ui.components.readingGestures
 import com.continuity.mahabharata.ui.theme.Leaf
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
-fun ReaderScreen(controller: AppController, onBack: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun ReaderScreen(
+    controller: AppController,
+    immersive: Boolean,
+    toggle: () -> Unit,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     val page = controller.currentPage
-    val volume = Book.volumeOf(page)
     var showJump by remember { mutableStateOf(false) }
-
     Column(modifier.fillMaxSize().background(scheme.background)) {
-        // --- top bar ---
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(
-                onClick = onBack,
-                modifier = Modifier.semantics { contentDescription = "Back to home" },
+        if (!immersive) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("‹", fontSize = 26.sp, color = scheme.onBackground)
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    "Volume ${volume.number} · ${volume.sectionsLabel}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = scheme.onBackground,
-                    maxLines = 1,
-                )
-                Text(
-                    "PDF page $page of $TOTAL_PAGES",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onBackground.copy(alpha = 0.75f),
-                )
-            }
-            TextButton(
-                onClick = { controller.toggleBookmark(page) },
-                modifier = Modifier.semantics {
-                    contentDescription = if (controller.isBookmarked(page)) "Remove bookmark from PDF page $page" else "Bookmark PDF page $page"
-                },
-            ) {
-                AppIconView(
-                    icon = if (controller.isBookmarked(page)) AppIcon.BOOKMARK_FILLED else AppIcon.BOOKMARK,
-                    tint = if (controller.isBookmarked(page)) scheme.secondary else scheme.onBackground,
-                    size = 24.dp,
-                )
-            }
-            TextButton(onClick = onOpenSettings) {
-                AppIconView(AppIcon.SETTINGS, tint = scheme.onBackground, size = 24.dp)
-            }
-        }
-
-        // --- mode segmented control ---
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, scheme.outline, RoundedCornerShape(6.dp))
-                .background(scheme.surfaceVariant.copy(alpha = 0.35f)),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            ModeButton("Original", controller.mode == ReadMode.ORIGINAL) { controller.changeMode(ReadMode.ORIGINAL) }
-            ModeButton("Text", controller.mode == ReadMode.TEXT) { controller.changeMode(ReadMode.TEXT) }
-            ModeButton("Summary", controller.mode == ReadMode.SUMMARY) { controller.changeMode(ReadMode.SUMMARY) }
-        }
-
-        // --- page content ---
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (controller.mode) {
-                ReadMode.ORIGINAL -> OriginalPage(controller)
-                ReadMode.TEXT -> TextPage(controller)
-                ReadMode.SUMMARY -> SummaryPage(controller)
-            }
-        }
-
-        // --- bottom controls (thumb zone) ---
-        HorizontalDivider(color = scheme.outline.copy(alpha = 0.5f))
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-            var scrubbing by remember { mutableStateOf<Float?>(null) }
-            Text(
-                scrubbing?.let { "PDF page ${it.roundToInt()} — Volume ${Book.volumeOf(it.roundToInt().coerceIn(1, TOTAL_PAGES)).number}" }
-                    ?: "Volume ${volume.number} · ${volume.storyRange}",
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onBackground.copy(alpha = 0.8f),
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-            Slider(
-                value = (scrubbing ?: page.toFloat()),
-                onValueChange = { scrubbing = it },
-                onValueChangeFinished = {
-                    scrubbing?.let { controller.goTo(it.roundToInt()) }
-                    scrubbing = null
-                },
-                valueRange = 1f..TOTAL_PAGES.toFloat(),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Scrub through the book by PDF page" },
-            )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = { controller.previousPage() },
-                    enabled = page > 1,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("← Previous", style = MaterialTheme.typography.titleMedium, color = if (page > 1) scheme.onBackground else scheme.onBackground.copy(alpha = 0.35f))
+                IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = "Back to home" }) {
+                    AppIconView(AppIcon.BACK, tint = scheme.onBackground)
                 }
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = scheme.surfaceVariant,
-                    modifier = Modifier.clickable { showJump = true }
-                        .semantics { contentDescription = "Jump to a PDF page" },
-                ) {
+                MusicButton(controller.audio)
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "Page $page",
+                        Book.volumeOf(page).title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = scheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        color = scheme.onBackground,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        "$page / $TOTAL_PAGES",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onBackground.copy(alpha = .8f),
+                        textAlign = TextAlign.Center,
                     )
                 }
-                TextButton(
-                    onClick = { controller.nextPage() },
-                    enabled = page < TOTAL_PAGES,
-                    modifier = Modifier.weight(1f),
+                val marked = controller.isBookmarked(page)
+                IconButton(
+                    onClick = { controller.toggleBookmark(page) },
+                    modifier = Modifier.semantics {
+                        contentDescription = if (marked) "Remove bookmark from PDF page $page" else "Bookmark PDF page $page"
+                    },
                 ) {
-                    Text("Next →", style = MaterialTheme.typography.titleMedium, color = if (page < TOTAL_PAGES) scheme.onBackground else scheme.onBackground.copy(alpha = 0.35f))
+                    AppIconView(
+                        if (marked) AppIcon.BOOKMARK_FILLED else AppIcon.BOOKMARK,
+                        tint = if (marked) Leaf.LampGold else scheme.onBackground,
+                    )
+                }
+                IconButton(onClick = onOpenSettings, modifier = Modifier.semantics { contentDescription = "Settings" }) {
+                    AppIconView(AppIcon.SETTINGS, tint = scheme.onBackground)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .border(1.dp, scheme.outline, RoundedCornerShape(6.dp))
+                    .background(scheme.surfaceVariant),
+            ) {
+                for (mode in ReadMode.entries) {
+                    val label = mode.name.lowercase().replaceFirstChar { it.uppercase() }
+                    val active = controller.mode == mode
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 48.dp)
+                            .background(if (active) scheme.primary else scheme.surfaceVariant)
+                            .selectable(active, role = Role.Tab) { controller.changeMode(mode) }
+                            .semantics { contentDescription = "$label mode" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label, style = MaterialTheme.typography.labelLarge,
+                            color = if (active) scheme.onPrimary else scheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }
+        val action = if (immersive) "Show reading controls" else "Read full screen"
+        val gestures = if (controller.mode == ReadMode.ORIGINAL) Modifier else
+            Modifier.readingGestures(page to controller.mode, toggle) { controller.goTo(page + it) }
+        Box(
+            Modifier.weight(1f).fillMaxWidth().clipToBounds().then(gestures)
+                .semantics { customActions = listOf(CustomAccessibilityAction(action) { toggle(); true }) },
+        ) {
+            when (controller.mode) {
+                ReadMode.ORIGINAL -> OriginalPage(controller, toggle)
+                ReadMode.TEXT -> TextPage(controller)
+                ReadMode.SUMMARY -> SummaryPage(controller, immersive)
+            }
+        }
+        if (!immersive) {
+            HorizontalDivider(color = scheme.outline.copy(alpha = .5f))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PageTurn("Previous", page > 1) { controller.previousPage() }
+                Surface(
+                    onClick = { showJump = true },
+                    shape = RoundedCornerShape(6.dp),
+                    color = scheme.surfaceVariant,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Jump to a PDF page" },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("Page $page", style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, textAlign = TextAlign.Center)
+                    }
+                }
+                PageTurn("Next", page < TOTAL_PAGES) { controller.nextPage() }
+            }
+        }
     }
-
-    if (showJump) {
-        JumpSheet(
-            controller = controller,
-            onDismiss = { showJump = false },
-            onDone = { showJump = false },
-        )
-    }
+    if (showJump) JumpSheet(controller, onDismiss = { showJump = false }, onDone = { showJump = false })
 }
 
 @Composable
-private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (selected) scheme.primary else scheme.surfaceVariant.copy(alpha = 0f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp)
-            .semantics { contentDescription = "$label mode" },
-        contentAlignment = Alignment.Center,
+private fun RowScope.PageTurn(label: String, enabled: Boolean, onClick: () -> Unit) {
+    val color = MaterialTheme.colorScheme.onBackground
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.weight(1f),
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = color, disabledContentColor = color.copy(alpha = .4f)),
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) scheme.onPrimary else scheme.onBackground.copy(alpha = 0.85f),
-        )
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
-private fun OriginalPage(controller: AppController) {
+private fun OriginalPage(controller: AppController, toggle: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val page = controller.currentPage
     var containerW by remember { mutableIntStateOf(0) }
@@ -277,8 +283,8 @@ private fun OriginalPage(controller: AppController) {
             val aspect = remember(bitmap) { bitmap.height.toFloat() / bitmap.width.toFloat() }
             fun clampOffset(o: IntOffset, s: Float): IntOffset {
                 if (containerW == 0 || containerH == 0) return o
-                val scaledW = containerW * s
-                val scaledH = containerW * aspect * s
+                val scaledW = minOf(containerW.toFloat(), containerH / aspect) * s
+                val scaledH = scaledW * aspect
                 val maxX = ((scaledW - containerW) / 2f).coerceAtLeast(0f)
                 val maxY = ((scaledH - containerH) / 2f).coerceAtLeast(0f)
                 return IntOffset(
@@ -289,129 +295,73 @@ private fun OriginalPage(controller: AppController) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = null,
-                contentScale = ContentScale.FillWidth,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    // One hand-rolled gesture loop owns swipe, pinch, pan,
-                    // double-tap zoom and edge taps — separate detectors race
-                    // each other, this one cannot. Keyed only by page.
+                    .fillMaxSize()
                     .pointerInput(page) {
-                      awaitPointerEventScope {
-                        var downPos = Offset.Zero
-                        var downTime = 0L
-                        var lastPos = Offset.Zero
-                        var lastCentroid = Offset.Zero
-                        var lastDist = 0f
-                        var pinching = false
-                        var wasPinchingGesture = false
-                        var lastTapTime = 0L
-                        var lastTapPos = Offset.Zero
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val changes = event.changes
-                            val pressed = changes.filter { it.pressed }
-                            val now = changes.firstOrNull()?.uptimeMillis ?: 0L
-                            when {
-                                event.type == androidx.compose.ui.input.pointer.PointerEventType.Press && pressed.size == 1 -> {
-                                    downPos = pressed[0].position
-                                    lastPos = pressed[0].position
-                                    downTime = now
-                                    pinching = false
-                                    wasPinchingGesture = false
+                        detectTapGestures(
+                            onTap = { pos ->
+                                when {
+                                    scaleState.floatValue <= 1f && pos.x < size.width * .14f -> controller.previousPage()
+                                    scaleState.floatValue <= 1f && pos.x > size.width * .86f -> controller.nextPage()
+                                    else -> toggle()
                                 }
-                                event.type == androidx.compose.ui.input.pointer.PointerEventType.Move -> {
-                                    if (pressed.size >= 2) {
-                                        val a = pressed[0].position; val b = pressed[1].position
-                                        val centroid = (a + b) / 2f
-                                        val dist = (a - b).getDistance()
-                                        if (pinching && lastDist > 0f) {
-                                            val zoomFactor = dist / lastDist
-                                            val oldScale = scaleState.value
-                                            val newScale = (oldScale * zoomFactor).coerceIn(1f, 5f)
-                                            val cx = size.width / 2f; val cy = size.height / 2f
-                                            val c = Offset(centroid.x - cx, centroid.y - cy)
-                                            val panDelta = centroid - lastCentroid
-                                            val o = offsetState.value
-                                            val nx = panDelta.x + c.x - (c.x - o.x) * (newScale / oldScale)
-                                            val ny = panDelta.y + c.y - (c.y - o.y) * (newScale / oldScale)
-                                            scaleState.value = newScale
-                                            offsetState.value = clampOffset(IntOffset(nx.roundToInt(), ny.roundToInt()), newScale)
-                                            if (newScale <= 1.01f) { scaleState.value = 1f; offsetState.value = IntOffset.Zero }
+                            },
+                            onDoubleTap = { pos ->
+                                val target = if (scaleState.floatValue > 1f) 1f else 2.5f
+                                scaleState.floatValue = target
+                                offsetState.value = clampOffset(
+                                    IntOffset(
+                                        ((size.width / 2f - pos.x) * (target - 1f)).roundToInt(),
+                                        ((size.height / 2f - pos.y) * (target - 1f)).roundToInt(),
+                                    ), target,
+                                )
+                                if (target > 1f) controller.requestRender(page, 1920, prefetchAfter = false)
+                            },
+                        )
+                    }
+                    // Consume motion only after touch slop so a drag cancels tap detection.
+                    .pointerInput(page) {
+                        awaitEachGesture {
+                            val start = awaitFirstDown(requireUnconsumed = false)
+                            var transformed = false
+                            var dragged = false
+                            do {
+                                val event = awaitPointerEvent()
+                                val point = event.changes.first()
+                                val delta = point.position - start.position
+                                transformed = transformed || event.changes.size > 1
+                                dragged = dragged || transformed || delta.getDistance() > viewConfiguration.touchSlop
+                                if (dragged) {
+                                    val old = scaleState.floatValue
+                                    val scale = (old * event.calculateZoom()).coerceIn(1f, 5f)
+                                    val center = event.calculateCentroid(useCurrent = false) - Offset(size.width / 2f, size.height / 2f)
+                                    val offset = offsetState.value
+                                    val pan = event.calculatePan()
+                                    if (scale > 1f && center.isSpecified) {
+                                        offsetState.value = clampOffset(
+                                            IntOffset(
+                                                (pan.x + center.x - (center.x - offset.x) * scale / old).roundToInt(),
+                                                (pan.y + center.y - (center.y - offset.y) * scale / old).roundToInt(),
+                                            ), scale,
+                                        )
+                                    } else offsetState.value = IntOffset.Zero
+                                    scaleState.floatValue = scale
+                                    event.changes.forEach { it.consume() }
+                                    if (event.changes.none { it.pressed }) {
+                                        if (transformed && scale > 1.5f) {
+                                            controller.requestRender(page, 1920, prefetchAfter = false)
+                                        } else if (!transformed && scale == 1f &&
+                                            abs(delta.x) > size.width * .16f && abs(delta.x) > abs(delta.y)) {
+                                            controller.goTo(page + if (delta.x < 0) 1 else -1)
                                         }
-                                        pinching = true
-                                        wasPinchingGesture = true
-                                        lastCentroid = centroid; lastDist = dist
-                                        changes.forEach { it.consume() }
-                                    } else if (pressed.size == 1) {
-                                        val pos = pressed[0].position
-                                        if (pinching) {
-                                            // one finger lifted mid-pinch: re-anchor, no jump
-                                            pinching = false
-                                            lastPos = pos
-                                        } else if (scaleState.value > 1.05f) {
-                                            val o = offsetState.value
-                                            offsetState.value = clampOffset(
-                                                IntOffset(o.x + (pos.x - lastPos.x).roundToInt(), o.y + (pos.y - lastPos.y).roundToInt()),
-                                                scaleState.value,
-                                            )
-                                            changes.forEach { it.consume() }
-                                        }
-                                        lastPos = pos
                                     }
                                 }
-                                event.type == androidx.compose.ui.input.pointer.PointerEventType.Release && pressed.isEmpty() -> {
-                                    val upPos = changes.firstOrNull()?.position ?: downPos
-                                    val dx = upPos.x - downPos.x
-                                    val dy = upPos.y - downPos.y
-                                    val isTap = now - downTime < 350L && kotlin.math.abs(dx) < 24f && kotlin.math.abs(dy) < 24f && !pinching && !wasPinchingGesture
-                                    if (isTap) {
-                                        val isDouble = now - lastTapTime < 320L &&
-                                            (upPos - lastTapPos).getDistance() < 140f
-                                        if (isDouble) {
-                                            lastTapTime = 0L
-                                            if (scaleState.value > 1.05f) {
-                                                scaleState.value = 1f; offsetState.value = IntOffset.Zero
-                                            } else {
-                                                val target = 2.5f
-                                                val cx = size.width / 2f; val cy = size.height / 2f
-                                                offsetState.value = clampOffset(
-                                                    IntOffset(((cx - upPos.x) * (target - 1f)).roundToInt(), ((cy - upPos.y) * (target - 1f)).roundToInt()),
-                                                    target,
-                                                )
-                                                scaleState.value = target
-                                                val fit = (containerW * if (controller.highQuality) 1.5f else 1.0f).toInt()
-                                                if (fit > 0) controller.requestRender(page, (fit * target).roundToInt().coerceAtMost(1920), prefetchAfter = false)
-                                            }
-                                        } else {
-                                            lastTapTime = now; lastTapPos = upPos
-                                            if (scaleState.value <= 1.05f) {
-                                                when {
-                                                    upPos.x < size.width * 0.14f -> controller.previousPage()
-                                                    upPos.x > size.width * 0.86f -> controller.nextPage()
-                                                }
-                                            }
-                                        }
-                                    } else if (!pinching && !wasPinchingGesture && scaleState.value <= 1.05f) {
-                                        val threshold = size.width * 0.16f
-                                        when {
-                                            dx < -threshold -> controller.nextPage()
-                                            dx > threshold -> controller.previousPage()
-                                        }
-                                    }
-                                    if (pinching) {
-                                        val fit = (containerW * if (controller.highQuality) 1.5f else 1.0f).toInt()
-                                        if (fit > 0 && scaleState.value > 1.5f) {
-                                            controller.requestRender(page, (fit * scaleState.value).roundToInt().coerceAtMost(1920), prefetchAfter = false)
-                                        }
-                                    }
-                                    pinching = false
-                                }
-                            }
+                            } while (event.changes.any { it.pressed })
                         }
-                      }
                     }
                     .graphicsLayer {
-                        scaleX = scaleState.value; scaleY = scaleState.value
+                        scaleX = scaleState.floatValue; scaleY = scaleState.floatValue
                         translationX = offsetState.value.x + animX.value
                         translationY = offsetState.value.y.toFloat()
                         clip = false
@@ -426,7 +376,7 @@ private fun TextPage(controller: AppController) {
     val scheme = MaterialTheme.colorScheme
     val page = controller.currentPage
     val fontSize = when (controller.textScaleStep) { 0 -> 16.sp; 2 -> 22.sp; else -> 19.sp }
-    Box(Modifier.fillMaxSize().background(scheme.surface)) {
+    Box(Modifier.fillMaxSize().background(scheme.surface), contentAlignment = Alignment.TopCenter) {
         if (!controller.textLoaded) {
             Column(
                 Modifier.fillMaxSize(),
@@ -438,11 +388,11 @@ private fun TextPage(controller: AppController) {
             }
             return@Box
         }
-        val text = remember(page) { controller.text.textOf(page) }
-        val textScroll = remember(page) { ScrollState(0) }
+        val text = remember(page) { reflowText(controller.text.textOf(page)) }
+        val textScroll = rememberSaveable(page, saver = ScrollState.Saver) { ScrollState(0) }
         if (text.isBlank()) {
             Column(
-                Modifier.fillMaxSize().padding(24.dp),
+                Modifier.fillMaxSize().verticalScroll(textScroll).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -470,13 +420,23 @@ private fun TextPage(controller: AppController) {
         } else {
             SelectionContainer {
                 Text(
-                    text = text,
+                    text = remember(text) {
+                        buildAnnotatedString {
+                            append(text)
+                            for (note in footnotes.findAll(text)) {
+                                addStyle(
+                                    SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = .72.em),
+                                    note.range.first, note.range.last + 1,
+                                )
+                            }
+                        }
+                    },
                     fontSize = fontSize,
                     lineHeight = fontSize * 1.62f,
                     color = scheme.onSurface,
-                    textAlign = TextAlign.Justify,
+                    textAlign = TextAlign.Start,
                     modifier = Modifier
-                        .fillMaxSize()
+                        .widthIn(max = 720.dp).fillMaxSize()
                         .verticalScroll(textScroll)
                         .padding(horizontal = 22.dp, vertical = 18.dp),
                 )
@@ -486,12 +446,12 @@ private fun TextPage(controller: AppController) {
 }
 
 @Composable
-private fun SummaryPage(controller: AppController) {
+private fun SummaryPage(controller: AppController, immersive: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val page = controller.currentPage
     val volume = Book.volumeOf(page)
     val fontSize = when (controller.textScaleStep) { 0 -> 17.sp; 2 -> 23.sp; else -> 20.sp }
-    Box(Modifier.fillMaxSize().background(scheme.background).padding(14.dp)) {
+    Box(Modifier.fillMaxSize().background(if (immersive) scheme.surface else scheme.background).padding(if (immersive) 0.dp else 8.dp), contentAlignment = Alignment.TopCenter) {
         if (!controller.summariesLoaded) {
             Column(
                 Modifier.fillMaxSize(),
@@ -504,10 +464,10 @@ private fun SummaryPage(controller: AppController) {
             return@Box
         }
         val s = controller.summaries.of(page)
-        LeafCard(Modifier.fillMaxSize()) {
-            val summaryScroll = remember(page) { ScrollState(0) }
+        val summaryScroll = rememberSaveable(page, saver = ScrollState.Saver) { ScrollState(0) }
+        LeafCard(Modifier.widthIn(max = 720.dp).fillMaxSize(), plain = immersive) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(summaryScroll).padding(horizontal = 18.dp, vertical = 20.dp),
+                Modifier.fillMaxSize().verticalScroll(summaryScroll).padding(horizontal = 16.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 LotusDivider(color = scheme.outline)
@@ -518,9 +478,8 @@ private fun SummaryPage(controller: AppController) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 14.dp),
                 )
-                val kindLabel = (s?.kind ?: "").replace('-', ' ').replaceFirstChar { it.uppercase() }
                 Text(
-                    "Volume ${volume.number} · PDF page $page · $kindLabel",
+                    "Volume ${volume.number} · PDF page $page",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
@@ -530,19 +489,14 @@ private fun SummaryPage(controller: AppController) {
                     Text(
                         s?.summary.orEmpty(),
                         fontSize = fontSize,
-                        lineHeight = fontSize * 1.7f,
+                        lineHeight = fontSize * 1.55f,
                         color = scheme.onSurface,
-                        textAlign = TextAlign.Justify,
+                        textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 HorizontalDivider(color = scheme.outline.copy(alpha = 0.6f), modifier = Modifier.padding(vertical = 14.dp).width(120.dp))
-                Text(
-                    "One paragraph for this printed page, in the project's Style A retelling. For the book's own words and pictures, use Text or Original.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+
                 Button(
                     onClick = { controller.changeMode(ReadMode.ORIGINAL) },
                     modifier = Modifier.padding(top = 14.dp),
@@ -557,16 +511,27 @@ private fun SummaryPage(controller: AppController) {
 @Composable
 private fun JumpSheet(controller: AppController, onDismiss: () -> Unit, onDone: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    var input by remember { mutableStateOf(controller.currentPage.toString()) }
+    var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var scrub by remember { mutableFloatStateOf(controller.currentPage.toFloat()) }
 
+    fun submit() {
+        val n = input.toIntOrNull()
+        if (n == null || n !in 1..TOTAL_PAGES) {
+            error = "Enter a page between 1 and $TOTAL_PAGES"
+        } else {
+            controller.goTo(n)
+            onDone()
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = scheme.surface,
         contentColor = scheme.onSurface,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("Go to PDF page", style = MaterialTheme.typography.titleLarge, color = scheme.primary)
             Text(
                 "Pages are numbered by the PDF (1–$TOTAL_PAGES), the count behind every summary and ledger entry.",
@@ -579,19 +544,15 @@ private fun JumpSheet(controller: AppController, onDismiss: () -> Unit, onDone: 
                     value = input,
                     onValueChange = { input = it.filter { c -> c.isDigit() }; error = null },
                     label = { Text("PDF page") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    placeholder = { Text(controller.currentPage.toString()) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { submit() }),
                     isError = error != null,
                     modifier = Modifier.weight(1f),
                 )
                 Button(
-                    onClick = {
-                        val n = input.toIntOrNull()
-                        if (n == null || n !in 1..TOTAL_PAGES) {
-                            error = "Enter a page between 1 and $TOTAL_PAGES"
-                        } else {
-                            controller.goTo(n); onDone()
-                        }
-                    },
+                    onClick = ::submit,
                     modifier = Modifier.padding(start = 10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
                 ) { Text("Go") }

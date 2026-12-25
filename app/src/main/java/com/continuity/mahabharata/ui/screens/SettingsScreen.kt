@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +37,7 @@ fun SettingsScreen(controller: AppController, modifier: Modifier = Modifier) {
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SectionHeading("Settings", subtitle = "Kept on this phone only. Nothing is sent anywhere.")
+        SectionHeading("Settings", subtitle = "Your preferences are saved on this device.")
 
         LeafCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
@@ -61,6 +63,20 @@ fun SettingsScreen(controller: AppController, modifier: Modifier = Modifier) {
         LeafCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 SettingTitle("Reading")
+                val audio = controller.audio
+                SwitchRow(
+                    "Reading music",
+                    "Soft flute and tanpura while the book or Gita is open. Tap the music note to switch it on or off.",
+                    audio.enabled,
+                    audio::changeMusic,
+                )
+                Text("Music volume · ${(audio.level * 100).toInt()}%", color = scheme.onSurfaceVariant)
+                Slider(
+                    value = audio.level,
+                    onValueChange = audio::changeLevel,
+                    valueRange = .05f..1f,
+                    modifier = Modifier.semantics { contentDescription = "Music volume" },
+                )
                 SwitchRow(
                     "Keep the screen on while reading",
                     "The lamp stays lit while the book is open.",
@@ -83,7 +99,7 @@ fun SettingsScreen(controller: AppController, modifier: Modifier = Modifier) {
                 ) { controller.changeHighQuality(it) }
 
                 Text(
-                    "Text size (Text & Summary modes)",
+                    "Text size · Text, Summary and Gita",
                     style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                     color = scheme.primary,
                     modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
@@ -92,11 +108,12 @@ fun SettingsScreen(controller: AppController, modifier: Modifier = Modifier) {
                     listOf("Small", "Medium", "Large").forEachIndexed { i, label ->
                         val selected = controller.textScaleStep == i
                         Box(
-                            Modifier.clip(RoundedCornerShape(6.dp))
+                            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(6.dp))
                                 .background(if (selected) scheme.primary else scheme.surfaceVariant)
                                 .clickable { controller.changeTextScaleStep(i) }
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .padding(horizontal = 2.dp, vertical = 8.dp)
                                 .semantics { contentDescription = "$label text size" },
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(label, style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant)
                         }
@@ -114,7 +131,8 @@ fun SettingsScreen(controller: AppController, modifier: Modifier = Modifier) {
                 AboutLine("Summaries", "One Style-A paragraph for each of the 3,723 pages, from the Continuity project reader.")
                 AboutLine("Ledger", "483 people · 186 places · 347 timeline entries · the 13-name main line, Soma to Janamejaya.")
                 AboutLine("Privacy", "No network permission, no account, no analytics. The book, your place and your bookmarks never leave this phone.")
-                AboutLine("Version", "1.0 — built for Android 11 (Realme 5 Pro) and newer.")
+                AboutLine("Audio", "Dawn, an original instrumental loop created with Sound. Sanskrit and backup Hindi narration use gnumanth’s sntts model. English and Hindi can use offline voices installed on your phone.")
+                AboutLine("Version", "1.1 · Android 8.0 and later")
             }
         }
 
@@ -157,7 +175,7 @@ private fun ThemeRow(label: String, caption: String, selected: Boolean, onClick:
 }
 
 @Composable
-private fun SwitchRow(label: String, caption: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, caption: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().padding(vertical = 6.dp),

@@ -4,6 +4,12 @@
     <!-- Personal offline book: no permissions of any kind. The book,
          summaries, ledger and Gita all ship inside the APK. -->
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -17,8 +23,6 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|fontScale|uiMode"
             android:exported="true"
-            android:label="@string/app_name"
-            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

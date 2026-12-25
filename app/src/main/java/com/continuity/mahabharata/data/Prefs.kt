@@ -2,6 +2,7 @@ package com.continuity.mahabharata.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.continuity.mahabharata.domain.Narration
 import com.continuity.mahabharata.domain.ReadMode
 import com.continuity.mahabharata.domain.TOTAL_PAGES
 
@@ -12,6 +13,34 @@ enum class ThemeChoice { PARCHMENT, LAMP, SYSTEM }
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.getSharedPreferences("mahabharata_reader", Context.MODE_PRIVATE)
+
+    var music: Boolean
+        get() = sp.getBoolean("music", false)
+        set(v) { sp.edit().putBoolean("music", v).apply() }
+
+    var musicLevel: Float
+        get() = sp.getFloat("musicLevel", .35f).coerceIn(.05f, 1f)
+        set(v) { sp.edit().putFloat("musicLevel", v).apply() }
+
+    var narration: Narration
+        get() = Narration.entries.find { it.name == sp.getString("narration", "") } ?: Narration.SANSKRIT
+        set(v) { sp.edit().putString("narration", v.name).apply() }
+
+    var speechRate: Float
+        get() = sp.getFloat("rate", 1f).coerceIn(.8f, 1.2f)
+        set(v) { sp.edit().putFloat("rate", v).apply() }
+
+    var gitaChapter: Int
+        get() = sp.getInt("chapter", 0).coerceIn(0, 17)
+        set(v) { sp.edit().putInt("chapter", v).apply() }
+
+    var hindi: Boolean
+        get() = sp.getBoolean("hindi", false)
+        set(v) { sp.edit().putBoolean("hindi", v).apply() }
+
+    var transliteration: Boolean
+        get() = sp.getBoolean("transliteration", true)
+        set(v) { sp.edit().putBoolean("transliteration", v).apply() }
 
     var lastPage: Int
         get() = sp.getInt("lastPage", 1).coerceIn(1, TOTAL_PAGES)

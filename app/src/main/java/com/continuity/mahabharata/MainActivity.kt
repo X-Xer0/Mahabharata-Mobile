@@ -3,14 +3,18 @@ package com.continuity.mahabharata
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -21,6 +25,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,9 +34,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.continuity.mahabharata.domain.ReadMode
 import com.continuity.mahabharata.ui.AppController
 import com.continuity.mahabharata.ui.components.AppIcon
@@ -53,7 +63,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         controller = AppController(applicationContext)
         controller.start()
         setContent {
@@ -82,8 +95,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        controller.audio.foreground(true)
+    }
+
+    override fun onStop() {
+        controller.audio.foreground(false)
+        super.onStop()
+    }
+
     override fun onDestroy() {
-        if (isFinishing) controller.close()
+        controller.close()
         super.onDestroy()
     }
 }
@@ -95,16 +118,48 @@ private fun AppRoot(controller: AppController) {
     val screen = runCatching { Screen.valueOf(screenName) }.getOrDefault(Screen.HOME)
     var libraryTab by remember { mutableIntStateOf(0) }
 
-    fun go(s: Screen) { screenName = s.name }
+    var immersive by rememberSaveable { mutableStateOf(false) }
+    var settingsFromReader by rememberSaveable { mutableStateOf(false) }
+
+    fun go(s: Screen) {
+        settingsFromReader = screen == Screen.READ && s == Screen.SETTINGS
+        immersive = false
+        screenName = s.name
+    }
     fun openPage(page: Int, mode: ReadMode) {
         controller.goTo(page, mode)
         go(Screen.READ)
     }
 
-    BackHandler(enabled = screen != Screen.HOME) { go(Screen.HOME) }
+    BackHandler(enabled = screen != Screen.HOME) {
+        when {
+            immersive -> immersive = false
+            screen == Screen.SETTINGS && settingsFromReader -> go(Screen.READ)
+            else -> go(Screen.HOME)
+        }
+    }
+    val window = (LocalContext.current as ComponentActivity).window
+    DisposableEffect(immersive) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        val types = WindowInsetsCompat.Type.systemBars()
+        if (immersive) {
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(types)
+        } else bars.show(types)
+        onDispose {
+            if (immersive) {
+                bars.show(types)
+                bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            }
+        }
+    }
+    LaunchedEffect(screen) {
+        controller.audio.reading(screen == Screen.READ || screen == Screen.GITA)
+    }
 
     Column(
-        Modifier.fillMaxSize().background(scheme.background).systemBarsPadding(),
+        Modifier.fillMaxSize().background(scheme.background).displayCutoutPadding()
+            .then(if (immersive) Modifier else Modifier.systemBarsPadding()).imePadding(),
     ) {
         Box(Modifier.weight(1f)) {
             when (screen) {
@@ -118,6 +173,8 @@ private fun AppRoot(controller: AppController) {
                     onSettings = { go(Screen.SETTINGS) },
                 )
                 Screen.READ -> ReaderScreen(
+                    immersive = immersive,
+                    toggle = { immersive = !immersive },
                     controller = controller,
                     onBack = { go(Screen.HOME) },
                     onOpenSettings = { go(Screen.SETTINGS) },
@@ -132,6 +189,8 @@ private fun AppRoot(controller: AppController) {
                     onOpenPage = ::openPage,
                 )
                 Screen.GITA -> GitaScreen(
+                    immersive = immersive,
+                    toggle = { immersive = !immersive },
                     controller = controller,
                     onOpenPage = ::openPage,
                 )
@@ -139,9 +198,9 @@ private fun AppRoot(controller: AppController) {
             }
         }
 
-        if (screen != Screen.READ) {
+        if (screen != Screen.READ && !immersive && WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
             NavigationBar(
-                containerColor = scheme.surfaceVariant.copy(alpha = 0.55f),
+                containerColor = scheme.surface,
                 contentColor = scheme.onSurface,
                 tonalElevation = 0.dp,
             ) {
@@ -166,7 +225,7 @@ private fun AppRoot(controller: AppController) {
                             )
                         }
                     },
-                    label = { Text("Library") },
+                    label = { Text("Library", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = navColors(),
                     modifier = Modifier.semantics { contentDescription = "Library" },
                 )
@@ -194,7 +253,7 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(
                 size = 24.dp,
             )
         },
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         colors = navColors(),
         modifier = Modifier.semantics { contentDescription = label },
     )

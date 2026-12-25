@@ -7,12 +7,12 @@ import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import com.continuity.mahabharata.domain.TOTAL_PAGES
+import java.io.File
+import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * The book itself: the untouched source PDF bundled in the APK, copied once
@@ -104,12 +104,12 @@ class PdfBook(private val context: Context) {
     suspend fun renderPage(pdfPage: Int, widthPx: Int): Bitmap = withContext(Dispatchers.IO) {
         mutex.withLock {
             val r = renderer ?: throw IllegalStateException("Book not prepared")
-            val cached = cache[pdfPage]
+            val cached = cachedBitmap(pdfPage)
             if (cached != null && cached.width >= (widthPx * 0.9f).toInt()) return@withLock cached
 
             r.openPage(pdfPage - 1).use { page ->
-                val scale = widthPx.toFloat() / page.width
-                val w = widthPx
+                val w = widthPx.coerceIn(1, 1920)
+                val scale = w.toFloat() / page.width
                 val h = (page.height * scale).toInt().coerceAtLeast(1)
                 val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bitmap.eraseColor(Color.WHITE)
@@ -139,7 +139,7 @@ class PdfBook(private val context: Context) {
 
     fun cachedBitmap(pdfPage: Int): Bitmap? = synchronized(cacheLock) { cache[pdfPage] }
 
-    fun close() {
+    suspend fun close() = mutex.withLock {
         renderer?.close(); renderer = null
         pfd?.close(); pfd = null
         synchronized(cacheLock) { cache.clear(); cacheBytesTotal = 0 }

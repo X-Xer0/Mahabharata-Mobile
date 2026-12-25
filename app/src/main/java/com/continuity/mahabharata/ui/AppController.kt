@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.continuity.mahabharata.audio.ReadingAudio
 import com.continuity.mahabharata.data.GitaStore
 import com.continuity.mahabharata.data.LedgerStore
 import com.continuity.mahabharata.data.PdfBook
@@ -22,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -30,6 +32,7 @@ import kotlinx.coroutines.withContext
  *  reader position, and every persisted preference. */
 class AppController(context: Context) {
     val prefs = Prefs(context)
+    val audio = ReadingAudio(context, prefs)
     val pdf = PdfBook(context)
     val text = TextStore(context)
     val summaries = SummaryStore(context)
@@ -62,6 +65,7 @@ class AppController(context: Context) {
 
     private var renderJob: Job? = null
     private var started = false
+    private var prefetchJob: Job? = null
 
     fun start() {
         if (started) return
@@ -127,6 +131,7 @@ class AppController(context: Context) {
             pageBitmap = cached; bitmapPage = pdfPage; bitmapWidth = cached.width
         }
         renderJob?.cancel()
+        prefetchJob?.cancel()
         renderJob = scope.launch {
             try {
                 val bmp = pdf.renderPage(pdfPage, widthPx)
@@ -143,7 +148,7 @@ class AppController(context: Context) {
     }
 
     private fun launchPrefetch(page: Int, widthPx: Int) {
-        scope.launch {
+        prefetchJob = scope.launch {
             runCatching { if (page > 1) pdf.renderPage(page - 1, widthPx) }
             runCatching { if (page < TOTAL_PAGES) pdf.renderPage(page + 1, widthPx) }
         }
@@ -190,7 +195,8 @@ class AppController(context: Context) {
     }
 
     fun close() {
-        renderJob?.cancel()
-        pdf.close()
+        audio.close()
+        scope.cancel()
+        CoroutineScope(Dispatchers.IO).launch { pdf.close() }
     }
 }

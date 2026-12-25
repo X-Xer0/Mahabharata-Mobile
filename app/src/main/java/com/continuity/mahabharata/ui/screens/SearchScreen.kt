@@ -2,17 +2,21 @@ package com.continuity.mahabharata.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -65,6 +70,7 @@ fun SearchScreen(
     }
 
     LaunchedEffect(query, scope, readyForScope) {
+        searching = false
         searched = false
         if (query.trim().length < 2 || !readyForScope) { results = emptyList(); return@LaunchedEffect }
         delay(280)
@@ -77,7 +83,7 @@ fun SearchScreen(
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Box(Modifier.padding(top = 18.dp)) {
+        if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) Box(Modifier.padding(top = 18.dp)) {
             SectionHeading(
                 "Search the book",
                 subtitle = when (scope) {
@@ -90,14 +96,14 @@ fun SearchScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("A name, place or word…") },
-            leadingIcon = { AppIconView(AppIcon.SEARCH, tint = scheme.onBackground) },
+            label = { Text("Search") },
+            leadingIcon = { AppIconView(AppIcon.SEARCH, tint = scheme.onSurface) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     Box(
                         Modifier.clickable { query = "" }.padding(8.dp)
                             .semantics { contentDescription = "Clear search" },
-                    ) { AppIconView(AppIcon.CLOSE, tint = scheme.onBackground, size = 20.dp) }
+                    ) { AppIconView(AppIcon.CLOSE, tint = scheme.onSurface, size = 20.dp) }
                 }
             },
             singleLine = true,
@@ -116,12 +122,12 @@ fun SearchScreen(
                 .semantics { contentDescription = "Search text" },
         )
         Row(
-            Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().padding(top = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ScopeChip("Original words", scope == SearchScope.ORIGINAL_TEXT) { scope = SearchScope.ORIGINAL_TEXT }
-            ScopeChip("Summaries", scope == SearchScope.SUMMARIES) { scope = SearchScope.SUMMARIES }
-            ScopeChip("People & places", scope == SearchScope.LEDGER) { scope = SearchScope.LEDGER }
+            ScopeChip("Text", scope == SearchScope.ORIGINAL_TEXT) { scope = SearchScope.ORIGINAL_TEXT }
+            ScopeChip("Summary", scope == SearchScope.SUMMARIES) { scope = SearchScope.SUMMARIES }
+            ScopeChip("Ledger", scope == SearchScope.LEDGER) { scope = SearchScope.LEDGER }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -131,11 +137,11 @@ fun SearchScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    CircularProgressIndicator(color = scheme.primary)
-                    Text("Searching 3,723 pages…", modifier = Modifier.padding(top = 12.dp), color = scheme.onSurfaceVariant)
+                    CircularProgressIndicator(color = scheme.onBackground)
+                    Text("Searching 3,723 pages…", modifier = Modifier.padding(top = 12.dp), color = scheme.onBackground)
                 }
                 query.trim().length >= 2 && searched && results.isEmpty() -> Column(
-                    Modifier.fillMaxSize().padding(24.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -143,14 +149,14 @@ fun SearchScreen(
                     Text(
                         "No page matches “$searchedFor”",
                         style = MaterialTheme.typography.titleLarge,
-                        color = scheme.primary,
+                        color = scheme.onBackground,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 16.dp),
                     )
                     Text(
                         "The book's spellings rule here: Droupadi (not Draupadi), Vaasudeva, Kounteya. Try a shorter word, or search the summaries instead.",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = scheme.onSurfaceVariant,
+                        color = scheme.onBackground,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 10.dp),
                     )
@@ -204,7 +210,7 @@ fun SearchScreen(
                     }
                 }
                 else -> Column(
-                    Modifier.fillMaxSize().padding(24.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -230,14 +236,15 @@ fun SearchScreen(
 }
 
 @Composable
-private fun ScopeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun RowScope.ScopeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier
+        Modifier.weight(1f).heightIn(min = 48.dp)
             .background(if (selected) scheme.primary else scheme.surface)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp)
+            .padding(horizontal = 2.dp, vertical = 6.dp)
             .semantics { contentDescription = "Search in $label" },
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             label,

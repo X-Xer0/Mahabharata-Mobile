@@ -1,6 +1,6 @@
 # The Mahabharata — 3723 Pages (personal Android app)
 
-Personal app for a Realme 5 Pro (Android 11 / API 30, 1080×2340, Snapdragon 712).
+Android 8.0+ reader, originally built for a Realme 5 Pro (Android 11 / API 30).
 Purpose: carry the **exact original book** — all 3,723 PDF pages of Bibek Debroy's
 translation (Penguin Books; Bhandarkar critical edition), word for word and
 picture for picture — on the phone, offline, in the calm Vedic-book style of the
@@ -33,7 +33,7 @@ two themes: parchment light / lamp dark).
 
 - **Pre-rendered page images** (3,723 WebPs): ~0.7–1 GB on device, lossy,
   slow first install. Rejected — the source PDF is only 57 MB.
-- **Bundled PDF + on-device rendering (chosen):** APK ≈ 62 MB, lossless
+- **Bundled PDF + on-device rendering (chosen):** lossless
   pictures at any zoom, one file to verify (3,723 pages). Cost: one-time
   57 MB copy to internal storage on first launch, and a serialized render
   pipeline (PdfRenderer is single-threaded) — handled with an LRU bitmap
@@ -61,6 +61,25 @@ Reader modes per page: **Original | Text | Summary**, remembered across
 sessions. Page turning: swipe, tap edges, buttons, volume-aware slider/jump.
 Zoom: pinch + double-tap with hi-res re-render. No network permission, no
 accounts, no tracking — the book never leaves the phone.
+
+### Reading and audio in Android 1.1
+
+The root activity owns immersive mode and restores bars on exit. A single tap
+in the reading area toggles controls. Text, Summary and Gita observe gestures
+after child controls, leaving scrolling and selection to Compose. Original
+uses a fitted bitmap with pan bounds based on the displayed aspect ratio.
+
+The reader and Gita share one audio focus owner. A local Ogg Vorbis loop
+plays at the chosen level, with lower gain during narration. Playback stops
+when the app is hidden. A route disconnect or focus loss silences both
+sources. No service, account or cloud synthesis is required.
+
+The Sanskrit model and Hindi fallback are loaded on demand from an uncompressed
+APK asset. Synthesis runs on a worker, one phrase ahead of playback. Android
+TTS handles available offline English and Hindi voices. For model provenance
+and licensing, see [the notice](app/src/main/assets/sntts/NOTICE.txt).
+The universal APK includes four ABIs. Only the matching native libraries
+are extracted during installation.
 
 ## Performance budget (Realme 5 Pro)
 

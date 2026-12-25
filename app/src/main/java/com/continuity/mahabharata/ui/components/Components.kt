@@ -51,8 +51,8 @@ fun LotusDivider(modifier: Modifier = Modifier, color: Color = MaterialTheme.col
                 rotate(degrees = angle, pivot = Offset(cx, baseY)) {
                     val p = Path().apply {
                         moveTo(cx, baseY)
-                        quadraticBezierTo(cx - wid, baseY - len * 0.55f, cx, baseY - len)
-                        quadraticBezierTo(cx + wid, baseY - len * 0.55f, cx, baseY)
+                        quadraticTo(cx - wid, baseY - len * 0.55f, cx, baseY - len)
+                        quadraticTo(cx + wid, baseY - len * 0.55f, cx, baseY)
                         close()
                     }
                     drawPath(p, color, style = stroke)
@@ -63,7 +63,7 @@ fun LotusDivider(modifier: Modifier = Modifier, color: Color = MaterialTheme.col
             petal(0f, size.height * 1.02f, size.width * 0.22f)
             val arc = Path().apply {
                 moveTo(cx - size.width * 0.42f, baseY - size.height * 0.16f)
-                quadraticBezierTo(cx, baseY + size.height * 0.18f, cx + size.width * 0.42f, baseY - size.height * 0.16f)
+                quadraticTo(cx, baseY + size.height * 0.18f, cx + size.width * 0.42f, baseY - size.height * 0.16f)
             }
             drawPath(arc, color, style = stroke)
         }
@@ -71,22 +71,20 @@ fun LotusDivider(modifier: Modifier = Modifier, color: Color = MaterialTheme.col
     }
 }
 
-/** A parchment leaf: the web reader's page card (double-rule border). */
+/** A parchment leaf: the web reader's page card (gold rule). */
 @Composable
-fun LeafCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun LeafCard(modifier: Modifier = Modifier, plain: Boolean = false, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
         color = scheme.surface,
         contentColor = scheme.onSurface,
-        shape = RoundedCornerShape(4.dp),
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.5.dp, scheme.outline),
+        shape = RoundedCornerShape(if (plain) 0.dp else 4.dp),
+        shadowElevation = if (plain) 0.dp else 6.dp,
+        border = if (plain) null else BorderStroke(1.5.dp, scheme.outline),
     ) {
         Box(
-            Modifier
-                .border(1.dp, scheme.outlineVariant, RoundedCornerShape(3.dp))
-                .padding(6.dp)
+            Modifier.padding(6.dp)
         ) { content() }
     }
 }
@@ -105,13 +103,13 @@ fun SectionHeading(
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
             ),
-            color = if (scheme.surface == Leaf.LampLeaf) scheme.secondary else scheme.primary,
+            color = Leaf.GoldSoft,
         )
         if (subtitle != null) {
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
+                color = scheme.onBackground.copy(alpha = .85f),
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -135,7 +133,7 @@ fun PageChip(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) 
     }
 }
 
-enum class AppIcon { HOME, BOOK, SEARCH, LIBRARY, SETTINGS, BOOKMARK, BOOKMARK_FILLED, CLOSE, MENU }
+enum class AppIcon { BACK, MUSIC, PLAY, PAUSE, HOME, BOOK, SEARCH, LIBRARY, SETTINGS, BOOKMARK, BOOKMARK_FILLED, CLOSE, MENU }
 
 /** Quiet line icons drawn to match the book's ornament language. */
 @Composable
@@ -147,6 +145,27 @@ fun AppIconView(icon: AppIcon, modifier: Modifier = Modifier, tint: Color = Loca
         fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
             drawLine(tint, Offset(x1 * w, y1 * h), Offset(x2 * w, y2 * h), sw, StrokeCap.Round)
         when (icon) {
+            AppIcon.BACK -> {
+                line(.63f, .19f, .32f, .5f)
+                line(.32f, .5f, .63f, .81f)
+            }
+            AppIcon.MUSIC -> {
+                line(.32f, .70f, .32f, .27f)
+                line(.32f, .27f, .81f, .15f)
+                line(.81f, .15f, .81f, .60f)
+                drawCircle(tint, .135f * w, Offset(.21f * w, .74f * h))
+                drawCircle(tint, .135f * w, Offset(.70f * w, .64f * h))
+            }
+            AppIcon.PLAY -> drawPath(Path().apply {
+                moveTo(.28f * w, .15f * h)
+                lineTo(.83f * w, .5f * h)
+                lineTo(.28f * w, .85f * h)
+                close()
+            }, tint)
+            AppIcon.PAUSE -> {
+                line(.34f, .20f, .34f, .8f)
+                line(.66f, .20f, .66f, .8f)
+            }
             AppIcon.HOME -> {
                 val p = Path().apply {
                     moveTo(w * 0.18f, h * 0.52f); lineTo(w * 0.5f, h * 0.20f); lineTo(w * 0.82f, h * 0.52f)
@@ -157,12 +176,12 @@ fun AppIconView(icon: AppIcon, modifier: Modifier = Modifier, tint: Color = Loca
             AppIcon.BOOK -> {
                 val p = Path().apply {
                     moveTo(w * 0.5f, h * 0.28f)
-                    quadraticBezierTo(w * 0.34f, h * 0.16f, w * 0.16f, h * 0.20f)
+                    quadraticTo(w * 0.34f, h * 0.16f, w * 0.16f, h * 0.20f)
                     lineTo(w * 0.16f, h * 0.82f)
-                    quadraticBezierTo(w * 0.34f, h * 0.78f, w * 0.5f, h * 0.86f)
-                    quadraticBezierTo(w * 0.66f, h * 0.78f, w * 0.84f, h * 0.82f)
+                    quadraticTo(w * 0.34f, h * 0.78f, w * 0.5f, h * 0.86f)
+                    quadraticTo(w * 0.66f, h * 0.78f, w * 0.84f, h * 0.82f)
                     lineTo(w * 0.84f, h * 0.20f)
-                    quadraticBezierTo(w * 0.66f, h * 0.16f, w * 0.5f, h * 0.28f)
+                    quadraticTo(w * 0.66f, h * 0.16f, w * 0.5f, h * 0.28f)
                 }
                 drawPath(p, tint, style = stroke)
                 line(0.5f, 0.28f, 0.5f, 0.86f)
